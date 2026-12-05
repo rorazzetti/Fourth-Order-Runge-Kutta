@@ -1,0 +1,42 @@
+% Python code listings configuration
+% Place \input{listings_preamble} in your LaTeX document preamble
+
+\usepackage{listings}
+\usepackage{xcolor}
+
+% Colour definitions
+\definecolor{codegreen}{rgb}{0.0, 0.5, 0.0}
+\definecolor{codegray}{rgb}{0.5, 0.5, 0.5}
+\definecolor{codepurple}{rgb}{0.45, 0.0, 0.65}
+\definecolor{codeblue}{rgb}{0.0, 0.0, 0.75}
+\definecolor{backcolour}{rgb}{0.97, 0.97, 0.97}
+
+% Python style definition
+\lstdefinestyle{pythonstyle}{
+    backgroundcolor   = \color{backcolour},
+    commentstyle      = \color{codegreen}\itshape,
+    keywordstyle      = \color{codeblue}\bfseries,
+    numberstyle       = \tiny\color{codegray},
+    stringstyle       = \color{codepurple},
+    basicstyle        = \ttfamily\footnotesize,
+    breakatwhitespace = false,
+    breaklines        = true,
+    captionpos        = b,
+    keepspaces        = true,
+    numbers           = left,
+    numbersep         = 8pt,
+    showspaces        = false,
+    showstringspaces  = false,
+    showtabs          = false,
+    tabsize           = 4,
+    frame             = single,
+    framerule         = 0.4pt,
+    rulecolor         = \color{codegray},
+    language          = Python,
+    % Highlight common scientific Python keywords
+    morekeywords      = {numpy, np, plt, njit, linspace, zeros, empty, array,
+                         where, diff, signbit, sin, cos, pi, sqrt, exp, log,
+                         abs, max, angle, arange, full},
+}
+
+\lstset{style=pythonstyle}

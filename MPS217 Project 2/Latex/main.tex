@@ -1,0 +1,287 @@
+\documentclass[a4paper, 12pt]{article}
+
+% --- PACKAGES ---
+\usepackage[margin=25mm]{geometry} % Standard 1-inch margins
+\usepackage{graphicx}             % Essential for adding images
+\usepackage{amsmath, amssymb}     % Essential for math symbols
+\usepackage{float}                % Helps force figures to stay where you put them
+\usepackage{siunitx}              % Best way to write units (optional but recommended)
+\usepackage[utf8]{inputenc}       % Standard encoding
+\usepackage{pdfpages}
+\usepackage[backend=biber, style=phys, sorting=none]{biblatex}
+\addbibresource{references.bib}
+\usepackage{caption}
+\usepackage{subcaption}
+\input{listings_preamble}
+
+
+\title{MPS217 Project 2 - Investigating Non-linear Dynamics in a Damped, Driven Pendulum}
+\author{Ruben O Razzetti \\ School of Mathematical and Physical Sciences, University of Sheffield}
+\date{April 2026}
+
+\begin{document}
+
+\maketitle
+\begin{abstract}
+    Investigating the non-linear dynamics of the damped, driven pendulum and understanding the techniques used provides deeper insights into dynamical systems across broader fields of science. A dimensionless mathematical model of the rigid, non-linear, driven, damped pendulum was built from the simple non-linear pendulum. This pendulum was then simulated in Python 3.11 using a fourth-order Runge-Kutta method\cite{press2007numerical}. The program was compiled to machine code using a just-in-time (JIT) package, Numba\cite{Lam2015}, to reduce runtime. The simulations investigated the system's dynamics and enabled visualisation of the chaotic strange attractor in two dimensions via a Poincaré section. The Feigenbaum constant for period-doubling bifurcation cascades was found to be $4.667$, which is close to the literature value of $\delta\approx4.6692$\cite{molteni2016efficient}. In chaotic regions, a positive Lyapunov exponent was obtained by analysing the convergence of Benettin's algorithm\cite{Benettin1980}.  
+\end{abstract}
+\section{Introduction} %-----------------------------------------------
+
+Dynamics is the study of how a system changes over time in response to forces, and how those forces themselves vary. This subfield of classical mechanics originates from Newton's Principia\cite{Newton1687}, where equations of motion were first formalised, and splits into two branches: linear and non-linear dynamics. Linear dynamics is often used to build simplified, approximate models of complex dynamics. It takes the form of linear equations, with the output proportional to the input. Non-linear dynamics studies more complex equations and has been used to investigate many systems, including the $n$-body problems\cite{battista2022first} and the Lorenz equations\cite{Lorenz1963}. Although linear approximations can be useful for their simplicity, they often obscure the intricate behaviour observed in non-linear dynamics. This means an approach that investigates the non-linear is required to uncover the underlying details. The equations used in non-linear models often possess solutions that cannot be expressed in closed form or for which no known analytical solution exists, necessitating alternative techniques. To address this, in the late nineteenth century, Henri Poincaré pioneered methods for analysing differential equations using geometric and graphical techniques\cite{poincare1890}. This led to the development of many numerical methods for solving ordinary differential equations (ODEs).
+
+These numerical methods enable high-accuracy approximate solutions to non-linear ODEs to be generated via an iterative process. With the advent of modern computers, numerical solutions to differential equations have enabled in-depth analysis of non-linear dynamical systems that change state over time, given a fixed equation. This computerised approach to non-linear dynamics has given rise to many new fields of physics and mathematics. Foremost among these has been chaos theory, in which small changes in initial conditions can lead to drastic changes in the system's dynamics, first formalised by Edward Lorenz in 1961\cite{Lorenz1963} and popularised by his concept of the “butterfly effect.”
+
+The simple pendulum is an idealised non-linear dynamical system. Without friction or a driving term, it is easy to visualise the librations, swinging back and forth. This allows for an intuitive study of a simple non-linear model. As the system is developed to include damping and driving forces, it becomes less intuitive and can exhibit chaotic behaviour, in which the pendulum no longer oscillates and is said to have an infinite period\cite{baker2005pendulum1, strogatz2014nonlinear}. This behaviour can be used to show that chaos is a deterministic property and falls on a fractal strange attractor. Studying the pendulum has direct applications to current physics problems in which the mathematics can be modelled to very similar equations, such as Josephson junctions\cite{Josephson1962} in superconductors or in Bose-Einstein condensates (BECs), where a quantum pendulum appears\cite{gerving2012non}.
+
+To investigate non-linear dynamics, this paper constructs a mathematical model of a rigid simple pendulum, resulting in a dimensionless equation of motion for the non-linear, damped, driven pendulum. The solution to this equation will then be simulated using the numerical fourth-order Runge-Kutta (RK4) method in Python 3.11. The results from these simulations will then be used to discuss non-linear dynamics and how period doubling leads to chaos. Calculating the Feigenbaum constant\cite{Feigenbaum1978} shows that this transition to chaos is universal across all period-doubling models, regardless of the dynamical system\cite{lyubich1999feigenbaum}.
+
+\section{Theory} %---------------------------------------------------
+
+The rigid simple pendulum consists of a mass (bob) on an immutable, massless string of length $l$ attached to a fixed anchor point. The pendulum is then able to rotate around the anchor point with angular displacement $\theta$. This gives the angular velocity as $\omega = d\theta/dt$ and angular acceleration as $d^2\theta/dt^2$, where $\theta = \theta(t)$, which are the first and second time-derivatives of the angular displacement. The equation of motion for the non-linear simple pendulum consists of a restoring force that is proportional to the sine of the negative displacement. This is described by Eq.$\,$(\ref{non-linear}): 
+\begin{equation}
+    \frac{d^2\theta}{dt^2} = -\frac{g}{l}\sin{\theta}.
+    \label{non-linear}
+\end{equation}
+where $g$ is the acceleration due to a uniform gravity field.  
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{Figures/Gemini_Generated_Image_n3ii4wn3ii4wn3ii.png}
+    \caption{Schematic diagram of the simple pendulum showing angular displacement, $\theta$, and the restoring force as the arrow leaving the bob\cite{google_gemini_2026}.}
+    \label{Pendulum}
+\end{figure}
+At small displacements of $\theta$, the small angle approximation of $\sin\theta\approx\theta$ is often used to simplify Eq.$\,$(\ref{non-linear}) into a linear system described by Eq.$\,$(\ref{linear})
+\begin{equation}
+    \frac{d^2\theta}{dt^2} = -\frac{g}{l}\theta.
+    \label{linear}
+\end{equation}
+This yields an equation of motion in which the acceleration is directly proportional to the negative displacement, therefore satisfying the conditions for harmonic oscillation. For a harmonic oscillator, the period of oscillation is defined as $T=2\pi/\omega_0$, where $\omega_0=\sqrt{g/l}$ is the natural frequency of the pendulum. This shows that the period for the harmonic pendulum is independent of the amplitude, the maximum angular displacement. Hence, it is constant for all initial displacements of the same pendulum.
+
+For the non-linear equation of motion, Eq.$\,$(\ref{non-linear}), the period of oscillation is derived using a Lyapunov function (energy function) and is usually written in the form of a Taylor expansion of the complete elliptic integral of the first kind\cite{baker2005pendulum1}. 
+\begin{equation}
+    T = 2\pi\sqrt{\frac{l}{g}}\bigg[1-\frac{1}{4}\sin^2\Big(\frac{\alpha}{2}\Big)+...\bigg].
+    \label{period}
+\end{equation}
+This is an infinite series that directly depends on the angular amplitude $\alpha$. Therefore, for different initial angular displacements, the simple non-linear pendulum has a different period of oscillation. This leads the pendulum to exhibit complex dynamics that will be explored further. Since the equation for the period of a non-linear pendulum is a truncated Taylor series, it will also be investigated using a numerical method.
+
+Building the non-linear model of the rigid simple pendulum further introduces a linear damping force. This damping term is proportional to the pendulum's angular velocity and opposes its motion. This adds a damping coefficient, $b$, and creates the equation of motion for the rigid damped pendulum in Eq.$\,$(\ref{damped}).
+\begin{equation}
+    \frac{d^2\theta}{dt^2} = -\frac{g}{l}\sin{\theta} + b\frac{d\theta}{dt}.
+    \label{damped}
+\end{equation}
+
+To complete the non-linear model for the rigid simple pendulum, a sinusoidal oscillatory driving force is added, analogous to physically swinging the pendulum back and forth. This force has a driving frequency, $\omega_d$, that is independent of the motion of the pendulum. This creates the equation of motion for the damped, driven pendulum in Eq.$\,$(\ref{driven}).
+\begin{equation}
+    \frac{d^2\theta}{dt^2} = -\frac{g}{l}\sin{\theta} + b\frac{d\theta}{dt} -a\cos(\omega_dt),
+    \label{driven}
+\end{equation}
+where $a$ is the amplitude of the driving force. There is no known general solution to Eq.$\,$(\ref{driven}), hence a numerical method is required to produce an approximate solution. It is often useful to simplify this equation by introducing dimensionless parameters, parameters without units. This reduces the number of parameters in the equation, making it easier to study\cite{baker2005pendulum2}. Doing this transformation gives the dimensionless equation of motion\cite{strogatz2014nonlinear} in Eq.$\,$(\ref{driven_dimensionless})
+\begin{equation}
+    \frac{d^2\theta}{dt^2} = -\sin{\theta} + \beta\frac{d\theta}{dt} -A\cos(\omega_Dt),
+    \label{driven_dimensionless}
+\end{equation}
+where $\beta$ is the dimensionless damping coefficient, $A$ is the dimensionless driver amplitude and $\omega_D$ is the dimensionless driver frequency. The dimensionless time has remained as $t$; however, it no longer has the unit of seconds. This can similarly be done for the simple pendulum and the driven pendulum \cite{strogatz2014nonlinear}.
+\begin{equation}
+    \frac{d^2\theta}{dt^2} = -\sin{\theta}
+    \label{non-linear_dimensionless}
+\end{equation}
+\begin{equation}
+    \frac{d^2\theta}{dt^2} = -\sin{\theta} + \beta\frac{d\theta}{dt}.
+    \label{damped_dimensionless}
+\end{equation}
+Any output from these equations will also be dimensionless; therefore, this also introduces dimensionless angular velocity, $\omega$ and dimensionless angular acceleration. This transformation has reduced the equations to contain three parameters, which can be used to investigate how the dynamics change as the system changes. This is known as bifurcation theory.
+
+A period-doubling bifurcation occurs when a slight change in parameters introduces a new trajectory in phase space, where every possible state of the pendulum is represented, before repeating. This doubles the pendulum's period, as it takes twice as long to return to its initial state. Many systems, including the driven, damped pendulum, experience a period-doubling bifurcation cascade. Successive period-doubling bifurcations lead to an exponential growth of the period and ultimately to non-periodicity. The pendulum now has an infinite period and does not repeat. This non-periodic motion is extremely sensitive to initial conditions (SIC) and is known as chaos.
+
+The rate at which period-doubling transitions to chaos is universal to all period-doubling systems and is given by Feigenbaum's constant $\delta\approx4.6692$\cite{molteni2016efficient, pehlivan2026investigation}. This constant is the ratio at which each successive period-doubling bifurcation occurs and is given by Eq.$\,$(\ref{feigenbaum})\cite{Feigenbaum1978}.
+\begin{equation}
+    \delta = \lim_{n\to\infty}\frac{a_{n-1}-a_{n-2}}{a_n-a_{n-1}}.
+    \label{feigenbaum}
+\end{equation}
+
+Chaotic motion has sensitivity to initial conditions (SIC). SIC causes trajectories that are initially close together to diverge exponentially. This divergence is modelled using Lyapunov exponents, $\lambda_n$. A system in $n$ dimensions has $n$ Lyapunov exponents, corresponding to divergence along all base directions. If the Lyapunov exponents are sufficiently negative that, in three dimensions, $\lambda_1+\lambda_2+\lambda_3<0$, then the trajectories converge on each other or vanish, and there is some kind of stable attractor. However, when the Lyapunov exponents are sufficiently positive that $\lambda_1+\lambda_2+\lambda_3>0$, then the trajectories exponentially diverge with $e^{\lambda_1+\lambda_2+\lambda_3}$ and the trajectories are chaotic\cite{wolf1985determining}. A chaotic system is defined as one with at least one positive Lyapunov constant for which SIC holds, and the trajectories remain bounded in phase space.
+
+In dynamics, an attractor is defined as an invariant set that attracts an open set of initial conditions. The furthest away initial conditions that end up on the attractor are called the basins of attraction.\cite{strogatz2014nonlinear} The stable librations of a simple pendulum are a form of attractor, since the pendulum will stay within the same set of values along the oscillatory trajectory. Chaotic behaviour is governed by deterministic equations that yield distinct solutions for each initial condition and must remain bounded; this creates an attractor formed from an infinite set of surfaces, called a fractal. This fractal attractor is called a strange attractor and consists of bounded trajectories that never cross. Since the driven, damped pendulum is defined in three dimensions, angular displacement, angular velocity, and time, it is only possible to view the complete fractal structure in three dimensions. Fortunately, mapping the system into discrete time allows for a section of the strange attractor to be viewed on a two-dimensional plot. Taking samples of the pendulum's angular displacement and angular velocity in phase with the oscillatory driving force yields a two-dimensional map of the fractal structure. This Poincaré map produces a Poincaré section\cite{poincare1890}.   
+
+\section{Methods} %----------------------------------------------------
+
+\subsection{Computational Methods}
+Numerical methods calculate approximate solutions to equations with no known solutions. One such method is the fourth-order Runge-Kutta (RK4) method\cite{press2007numerical}. This belongs to a family of numerical methods called Runge-Kutta methods, which include the basic Euler method, first-order Runge-Kutta, and the Midpoint method, second-order Runge-Kutta. Since chaotic systems obey SIC, any error generated by a numerical method is equivalent to the same system starting with different initial conditions. The accuracy of the numerical method determines how long the approximate trajectory stays close to the original trajectory. The RK4 method was chosen because it provides higher accuracy than the Euler and Midpoint methods and is less computationally intensive than higher-order Runge-Kutta methods.
+
+Runge-Kutta methods approximate solutions to first-order differential equations by evaluating the gradient at a set of points and then assuming the gradient is constant over a small time step $h$. This is equivalent to truncating the Taylor series expansion of the gradient of the solution to the differential equation. RK4 calculates four values of the gradient over $h$ and thus is the fourth-order truncation of the Taylor series. RK4 is described by Eq.$\,$(\ref{rk4})\cite{press2007numerical}.
+\begin{equation}
+\begin{aligned}
+k_1 &= h f(t_n, y_n), \\
+k_2 &= h f\left(t_n + \frac{h}{2}, y_n + \frac{k_1}{2}\right), \\
+k_3 &= h f\left(t_n + \frac{h}{2}, y_n + \frac{k_2}{2}\right), \\
+k_4 &= h f(t_n + h, y_n + k_3), \\
+y_{n+1} &= y_n + \frac{1}{6} (k_1 + 2k_2 + 2k_3 + k_4),
+\end{aligned}
+\label{rk4}
+\end{equation}
+where $k_{1,2,3,4}$ is the gradient calculated at four different points along the small time step $h$, and $f$ is the ODE function to be integrated by RK4.
+
+Since RK4 only integrates first-order ODEs, and the equations of motion in Section 2 are all second-order ODEs, the equations of motion are rewritten as systems of two first-order ODEs using angular velocity, $\omega$. For the driven, damped pendulum equation of motion, Equation \ref{driven_dimensionless} is written as a system in Eq.$\,$(\ref{system}).
+\begin{equation}
+\begin{cases}
+\frac{d\theta}{dt} = \omega,\\
+\frac{d\omega}{dt} = -\sin{\theta} + \beta\omega -A\cos(\omega_Dt).
+\end{cases}
+\label{system}
+\end{equation}
+
+RK4 truncates the Taylor series to the fourth-order term, producing a local truncation error of $O(h^5)$. Therefore, RK4 is perfectly accurate to the fourth-order term in the Taylor series; any solution to $f$ that ends at the fourth-order term is exactly solved by RK4. This gives RK4 fourth-order accuracy and a global truncation error of $O(h^4)$. Finding the global truncation error and using it to determine the order of accuracy can be used to test whether the method is operating correctly once implemented in a programming language.
+
+All simulations were implemented in Python 3.11 using the Anaconda virtual environment; the code is available in Appendix C. The Numba\cite{Lam2015} just-in-time (JIT) compiler was used to compile the Python code into machine code, reducing runtime. The simulations were performed on an Apple Silicon M2 CPU with 16$\,$GB of unified memory. This produced a Poincaré section for the damped, driven pendulum with 10,000 oscillations and 300 steps per oscillation, taking roughly $1\,$s. 
+
+\subsection{Benchmarking}
+To benchmark the RK4 method, the simple mass-spring harmonic oscillator was used. This was used because it is a real harmonic oscillator and can be applied to all initial conditions, not just small angles for the harmonic pendulum. Comparing the analytical solutions with the RK4 approximations will provide insight into the accuracy and limitations of the RK4 method.
+
+For some displacement, $x=x(t)$, the mass-spring dynamical system is described by a linear equation of motion where the constant of proportionality is the spring constant $k$.
+\begin{equation}
+    \frac{d^2x}{dt^2}=-\frac{k}{m}x
+    \label{mass-spring}
+\end{equation}
+For $k=m=1$, and some initial displacement, with initial velocity, $v_0=0$, this has the analytical solution for dimensionless displacement, $x$, and dimensionless velocity, $v$:
+\begin{equation}
+    x(t)=\cos(\omega t),
+\end{equation}
+\begin{equation}
+    v(t) = -\omega\sin(\omega t).
+\end{equation}
+
+To test whether the coded RK4 model is behaving correctly, the order of accuracy was determined by comparing the RK4 approximation to the analytical solution and computing the global truncation error (GTE) for different step sizes $h$. The GTE for different values of $h$ is defined as $E=Ch^4$, where C is some arbitrary constant of proportionality. When plotted as $\log{E}$ against $\log{h}$, a straight line is produced. The slope of this line should be 4 as described in Eq.$\,$(\ref{gte}).
+
+\begin{equation}
+    \log{E}=4\log{h}+D
+    \label{gte}
+\end{equation}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/GTE, OoA.png}
+    \caption{\textbf{(a)} Contains the global truncation error (GTE), for different step sizes $h$. \textbf{(b)} Contains the $\log$ plot for GTE and $h$. The slope of the line, $n$, fitted using a least squares regression, is $3.99\approx4$, which is the correct order of accuracy for the fourth-order Runge-Kutta method.}
+    \label{GTE}
+\end{figure}
+
+Figure \ref{GTE} contains the data from this comparison. For the RK4 used in the simulations in this paper, the order of accuracy was found to be $n=3.99\approx4$. The order of accuracy, therefore, matches the expected order for the theoretical RK4. Any small deviation from an order of accuracy equal to 4 is caused by a floating-point error when the computer does the numerical calculations. This proves that the RK4 method used to generate the simulations in this paper is performing as expected.
+
+Testing the long-term performance of the RK4 method will assess the validity of its results at the end of the simulation. To do this, the conservation of energy in the mass-spring oscillator was tested. Since it is isolated, the total energy of the system should remain constant for all time. The simulation was run for 10,000 oscillations with 300 steps per period, and the total energy loss was $1.758\times10^{-6}\,$J from an initial total of $0.5\,$J. Over 3 million total steps, average rate of energy loss was $-2.978\times10^{-11}\,$J\,step$^{-1}$. This very small reduction in total energy indicates that RK4 can still accurately predict the system's state after a long simulation of 10,000 periods.
+
+The results of this benchmarking have shown that the RK4 model behaves correctly and can be used to run long simulations of the driven, damped pendulum, as it produces accurate solutions when compared with the analytical solution of the mass-spring system. Therefore, RK4 can be used to investigate non-linear dynamics and quantitatively and qualitatively describe chaos.   
+
+\section{Analysis}
+The analysis of non-linear dynamical systems begins with the simple pendulum and builds to more complex systems. This section describes the simulations performed for each dynamical system, and the results are presented in figures throughout and in Appendices A and B.
+
+To investigate the dynamics of the non-linear simple pendulum described by Eq.$\,$(\ref{non-linear_dimensionless}), a simulation was run using the RK4 method, utilising 20,000 total steps for a total time of 200 dimensionless units for six different initial angular velocities, $\omega$. Where the angular displacement, $\theta$, exceeded the range $-\pi\leq\theta\leq\pi$, it was wrapped by adding $\pm\pi$. Figure \ref{non-linear sub}a shows the phase space for this simulation, where $\omega$ is plotted against $\theta$. The elliptic orbits show the libration attractors, and the wrapped curves show the attractors where the pendulum had enough initial kinetic energy to rotate over the top of the anchor point.
+
+Continuing with the simple pendulum, a simulation was conducted to investigate the period. This simulated the same pendulum for a series of initial angular displacements. This produced the curve shown in Fig.$\,$\ref{non-linear sub}b, where it is evident that the period is not constant for any initial $\theta$ and depends on the amplitude. The constant period of the linear approximation, $T=2\pi$, has also been plotted for comparison. It clearly shows where the small-angle approximation is valid, at roughly $-0.25<\theta<0.25$ radians.   
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]{Figures/Figures/Non-linear.png}
+    \caption{\textbf{(a)} Phase space for the non-linear simple pendulum. Ellipse orbits show where the pendulum undergoes librations, oscillations without swinging over the top. The wrapped curves show where the pendulum rotates over the top. \textbf{(b)} Period of a non-linear simple pendulum for different initial conditions, shown by the solid curve. The dashed line shows the constant period $T=2\pi$ for the linear approximation of the simple pendulum.}
+    \label{non-linear sub}
+\end{figure}
+
+Developing the model into Eq.$\,$(\ref{damped_dimensionless}) adds a damping term into the simulation. This was visualised by simulating the pendulum for different values of the damping coefficient, $\beta$. This was simulated using three different $\beta$ values for 20,000 total steps over a total time of 200 dimensionless units. The results from this are shown as three different spiral curves in Fig.$\,$\ref{damped plot}. For $\beta=0.25$, underdamping is observed. The trajectory oscillates before finally coming to rest. For $\beta=2$, critical damping is observed; the trajectory does not oscillate and returns straight to the equilibrium position, rest. For $\beta=5$, the pendulum slowly moves back to the equilibrium position and is said to be overdamped.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{Figures/Figures/Damped Non-Linear.png}
+    \caption{Phase space for the non-linear damped pendulum, showing three different pendulums with different damping coefficients. $\beta=0.25$ shows underdamping, $\beta=2$ shows critical damping, and $\beta=5$ shows overdamping.}
+    \label{damped plot}
+\end{figure}
+
+By adding the sinusoidal driving force to the pendulum, the equation of motion takes the final form of Eq.$\,$(\ref{driven_dimensionless}). This will enable investigation of the system's chaotic dynamics. This will be done qualitatively by showing the different phase spaces and bifurcation diagrams, and by viewing the fractal strange attractor. Quantitatively, by calculating the universal Feigenbaum constant, $\delta$, for period-doubling bifurcation cascades and showing a positive Lyapunov exponent for a chaotic region.
+
+To understand the different types of phase spaces produced by the driven, damped pendulum, four pendulums were simulated at different driver amplitudes, and transient phases were removed. Transient phases dictate the motion of the pendulum before it settles onto an attractor. Each pendulum was simulated for 10,000 periods of the driving force, with 300 steps per period, and 10 per cent of the periods were removed to account for the transient. Figure \ref{Driven Phase} shows a subplot of the different phase spaces produced. Figure \ref{Driven Phase}a shows the simple librations phase space shown earlier. It is a single period-1 orbit. Figure \ref{Driven Phase}b shows a period-2 orbit. The pendulum no longer undergoes librations and traces out two trajectories in phase space before repeating. The period has doubled compared to that of Fig.$\,$\ref{Driven Phase}a. Figure \ref{Driven Phase}c shows a more complicated periodic motion, but it is still periodic. It traces four complex trajectories in phase space before repeating. This is a period-4 orbit and has double the period of the pendulum represented in Fig.$\,$\ref{Driven Phase}b. After the system moves through the period-doubling bifurcation cascade, the motion no longer repeats and settles onto the fractal strange attractor. Figure \ref{Driven Phase}c shows the chaotic two-dimensional trajectories of this chaotic motion.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Driven Phase Spaces.png}
+    \caption{\textbf{(a)} Represents a damped-driven pendulum in a period-1 orbit. \textbf{(b)} Represents a damped-driven pendulum in a period-2 orbit where the pendulum just makes it over the top before being driven back by the driving force. \textbf{(c)} Represents a pendulum in a complex period-4 orbit. \textbf{(d)} Represents the two-dimensional phase space for a pendulum undergoing chaotic motion.}
+    \label{Driven Phase}
+\end{figure}
+
+The phase spaces in Fig.$\,$\ref{Driven Phase} are all taken from the same pendulum but with different driver amplitudes, $A$. The driver frequency, $\omega_D$, and $\beta$ values remain the same. Performing a parameter sweep, by varying a single parameter, produces a bifurcation diagram. To create the bifurcation diagram displayed in Fig.$\,$\ref{0.25 Bif}, the parameters $\omega_D$ and $\beta$ were fixed at $\omega_D=2/3$ and $\beta=0.25$. 3000 different pendulums were then used to simulate different values of $A$. Each pendulum was run for 1500 periods of the driving force with 300 steps per period. The first 10 per cent of the periods were discarded to account for transient chaos, and a Poincaré section was taken. Angular velocity, $\omega$, was then plotted against driver amplitude, $A$.    
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]{Figures/Figures/Bifurcation, B = 0.25.png}
+    \caption{Driver amplitude $A$, bifurcation diagram for the driven, damped pendulum. $\omega_D= 2/3$ and $\beta=0.25$ have been kept constant, and a parameter sweep of $A$ was undertaken. The periodic regions are shown by the solid black bifurcating lines, and the chaotic regions are the grey fields.}
+    \label{0.25 Bif}
+\end{figure}
+
+Figure \ref{0.25 Bif} shows a driver amplitude bifurcation diagram for the damped, driven pendulum. The periodic sections are distinguished by the black bifurcating curves, and the chaotic regions are the grey fields of dots. The diagram shows the coexistence of attractors across different bifurcation branches for different initial conditions. For the range $1.2<A<1.3$, there are three different attractors that the pendulum could end up on. Which of these attractors the pendulum moves towards depends on its initial $\omega$ and initial $\theta$ and the basin of attraction for each attractor.
+
+Continuing the analysis of the bifurcation diagram, it is possible to see how the period-doubling cascade leads into chaotic regions. Where each branch splits into two, a period-doubling bifurcation takes place. A zoomed-in section of the bifurcation is provided in Fig.$\,$\ref{zoomed}. This shows the bifurcation diagram from Fig.$\,$\ref{0.25 Bif}, but over the smaller range $1.24\le A \le 1.33$. Here, it is easy to observe a period-doubling cascade on each attractor before it enters a chaotic region. From this, Feigenbaum's constant can be calculated using Eq.$\,$(\ref{feigenbaum}).
+
+\noindent Moving along the top branch of the bottom attractor gives:
+\begin{equation*}
+    \delta\approx\frac{A_{n-2}-A_{n-3}}{A_n-A_{n-2}}=\frac{1.285-1.243}{1.294-1.285}=4.667
+\end{equation*}
+This is very close to the accepted value of $\delta\approx4.6692$, and since $\delta$ was originally calculated from fluid mechanics, it shows that $\delta$ is a universal constant for the period-doubling transition to chaos.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]{Figures/Figures/Zoomed Bifurcation.png}
+    \caption{Driver amplitude $A$, bifurcation diagram for the driven, damped pendulum used to calculate Feigenbaum's constant for the period-doubling transition to chaos. $\omega_D= 2/3$ and $\beta=0.25$ have been kept constant, and a parameter sweep of $A$ was undertaken. The periodic regions are shown by the solid black bifurcating lines, and the chaotic regions are the grey fields.}
+    \label{zoomed}
+\end{figure}
+
+In order to view the fractal strange attractor in one of the chaotic regions of the bifurcation diagram in two-dimensions, a Poincaré section must be taken. This takes one sample of $\omega$ and $\theta$ for every period of the driving force where the three-dimensional phase space intersects an arbitrary surface, creating a two-dimensional section of the full fractal strange attractor. To simulate this, a damped, driven pendulum was run for 10,000 oscillations with 300 steps per oscillation. After transients had been removed, one sample of $\omega$ and $\theta$ was taken per driver cycle. The driver amplitude was set to $A=0.8$, which coincided with a chaotic region on the bifurcation diagram. Figure \ref{poincare}a shows the Poincaré section plotted on top of the full two-dimensional phase space. Figure \ref{poincare}b shows the Poincaré section alone, highlighting the non-crossing trajectories and the fractal structure.
+
+Proving that this region is chaotic and that what is shown in Fig.$\,$\ref{poincare} is indeed a strange attractor requires the calculation of the Lyapunov exponent, $\lambda$. For this region, the Lyapunov exponent was calculated using Benettin's algorithm\cite{Benettin1980}. The convergence of this algorithm is shown in Appendix B. From this, $\lambda$ was calculated to be $0.1051$. This means that the region is indeed chaotic, as it has a positive Lyapunov exponent, and close initial conditions diverge exponentially. During a periodic region of the bifurcation diagram, the Lyapunov exponent was found to be negative. For $A=0.5$, a period-1 orbit, a $\lambda$ of $-0.1248$ was produced. This implies that close initial trajectories converge during the non-chaotic, periodic motion of the damped, driven pendulum.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]{Figures/Figures/Poincaré Section.png}
+    \caption{\textbf{(a)} Poincaré section (red) plotted on top of the full two-dimensional phase space (grey) for a damped, driven pendulum. \textbf{(b)} Poincaré section plotted on its own, showing the fractal structure of the strange attractor.}
+    \label{poincare}
+\end{figure}
+
+\section{Discussion and Conclusion} %-----------------------------------
+
+The investigation of the simple non-linear pendulum showed that, for sufficiently high initial velocities, the pendulum had sufficient kinetic energy to complete a full rotation about the anchor point. This produced wrapped curves in the system's phase space. If the angles were left unwrapped, it would produce an oscillating wave-like trajectory in phase space that would span to $\pm\infty$. When the pendulum did not have sufficient kinetic energy, it would librate and form elliptical closed orbits in phase space. This is what is expected from the governing equation of motion, Eq.$\,$(\ref{non-linear_dimensionless}) and is intuitive.
+
+Comparing the period length of the non-linear pendulum to the linear approximation for small angles, Fig.$\,$\ref{non-linear sub} showed that there is a massive difference between the approximation and the non-linear model at large angular displacement. This is caused by the pendulum getting 'stuck' at the top. When released from displacements near the unstable fixed point, the top, the pendulum moves very slowly and encounters a bottleneck. This substantially increases the pendulum period, leading to a deviation from the linear approximation. The small-angle approximation is roughly valid for angular displacements in the range $-0.25<\theta<0.25$ radians.
+
+The bifurcation diagram in Fig.$\,$\ref{0.25 Bif} exhibits multi-stability, in which multiple stable attractors coexist within the same system. Which attractor a trajectory falls onto depends on the initial conditions of the system and how large the basin of attraction is for each attractor. The diagram transitions into and out of chaos multiple times. This creates windows of simple periodic motion amongst the chaotic dynamics. Stable trajectories undergo a period-doubling bifurcation cascade as they transition into a chaotic window. The rate at which these period-doubling bifurcations occur was calculated to be approximately $4.667$. This is very close to the Feigenbaum constant, $\delta\approx4.6692$\cite{molteni2016efficient}, for the universal rate of the period-doubling bifurcation transition to chaos. This shows that the damped, driven pendulum obeys a universal law as it transitions to chaos. 
+
+When comparing the bifurcation diagram in Fig.$\,$\ref{0.25 Bif} to the one in Appendix A, it is noticeable that the initial onset of chaos is at a higher driver amplitude, $A$, in the diagram with a higher damping coefficient $\beta$. This illustrates the intuitive idea that with sufficient damping, the dynamics of the system reduce and become simple. With sufficiently high damping, chaos is not possible unless a sufficiently large driving force is present. This highlights the importance of the parameters in the equation of motion when investigating non-linear dynamics.
+
+In a chaotic window, a positive Lyapunov exponent, $\lambda =0.1051$, was found using Benettin's algorithm. The presence of this positive Lyapunov exponent proves the system is chaotic, since two close initial conditions diverge exponentially, but remain bounded to the strange attractor displayed in Fig.$\,$\ref{poincare}. This implies that the driven, damped pendulum is sensitive to initial conditions (SIC), a requirement for chaos. Similarly, in a periodic window, a negative Lyapunov exponent was found, $\lambda=-0.1248$, meaning two close trajectories converge onto a stable attractor. Hence, the pendulum must be periodic in the window.  
+
+The strange attractor in Fig.$\,$\ref{poincare} highlights the infinite period of the chaotic motion. Because the system is governed by a deterministic equation of motion, trajectories in the full three-dimensional phase space can never cross. This means the system never repeats the same values for $\omega$, $\theta$, and driver phase $\omega_D t$ at the same time. To remain a bounded set, the attractor forms an infinite set of non-intersecting surfaces, a fractal. Fig.$\,$\ref{poincare} shows this fractal structure in two dimensions by taking a Poincaré section. Since the system approaches periodicity arbitrarily closely but never repeats, it is said to have an infinite period. This is reinforced by the period-doubling bifurcation cascade, in which the period increases exponentially with parameter changes, culminating in chaotic motion with an infinite period.
+
+To continue investigating the non-linear dynamics of the driven, damped pendulum, the full three-dimensional phase space could be produced to visualise the full strange attractor. From this, the fractal dimension of the attractor could be calculated. Investigating how the system responds to parameter changes other than the driver amplitude is vital for providing a complete description of the non-linear, damped, driven pendulum. Further simulations could focus on the values of the damping coefficient, $\beta$, and driver frequency, $\omega_D$.
+
+Applying the analysis and theoretical background described in this paper to other scientific fields governed by non-linear dynamical equations will provide a comprehensive understanding of non-linear dynamical systems. Further research should focus not only on the same system but also on systems such as the Lorenz equations or the discrete logistic map. These systems are also governed by non-linear equations and exhibit deterministic chaos. The study of these systems could further describe the universality of the concepts discussed in this paper, such as the route to chaos via period-doubling and the Feigenbaum constant in the logistic map\cite{may1976simple}.
+
+\printbibliography[heading=bibintoc, title={References}]
+\newpage
+\appendix
+
+\section{Bifurcation Diagram for $\beta=0.5$} %----------------------------
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]{Figures/Figures/Bifurcation, B = 0.5.png}
+    \caption{Driver amplitude $A$, bifurcation diagram for the driven, damped pendulum with $\omega_D=2/3$ and $\beta=0.5$. The periodic regions are shown by the solid black bifurcating lines, and the chaotic regions are the grey fields.}
+    \label{fig:bif_05}
+\end{figure}
+
+\section{Lyapunov Exponent Convergence} %----------------------------------
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]{Figures/Liapunov.png}
+    \caption{Convergence of Benettin's algorithm to find the Lyapunov exponent in a chaotic window.}
+    \label{fig:lyapunov_convergence}
+\end{figure}
+
+\section{Python Source Code Used in Simulations} %-------------------------
+
+\input{code_listings}
+
+\end{document}
